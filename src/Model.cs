@@ -87,8 +87,9 @@ namespace DiskLabel
             t.HubHoleD = 15.0;   // 实测：盘片中心穿孔约 ⌀15（第二张扫描件）
             t.HubRingD = 46.0;   // 实测：中心内圈压线约 ⌀46
             t.Circles = new List<CircleSpec>();
-            t.Circles.Add(new CircleSpec("上圆", 105.12, 82.42, 118.0, true));
-            t.Circles.Add(new CircleSpec("下圆", 105.12, 215.44, 118.0, true));
+            // 扫描件量到 ⌀118；2026-12-09 用户按手头贴纸复核为 ⌀120，默认取 120
+            t.Circles.Add(new CircleSpec("上圆", 105.12, 82.42, 120.0, true));
+            t.Circles.Add(new CircleSpec("下圆", 105.12, 215.44, 120.0, true));
             t.Strips = new List<StripSpec>();
             t.Strips.Add(new StripSpec("左方", 24.50, 148.80, 26.30, 80.90, false));
             t.Strips.Add(new StripSpec("右方", 185.70, 149.00, 26.20, 81.00, false));
@@ -113,8 +114,8 @@ namespace DiskLabel
             if (Circles == null) Circles = new List<CircleSpec>();
             if (Circles.Count == 0)
             {
-                Circles.Add(new CircleSpec("上圆", 105.12, 82.42, 118.0, true));
-                Circles.Add(new CircleSpec("下圆", 105.12, 215.44, 118.0, true));
+                Circles.Add(new CircleSpec("上圆", 105.12, 82.42, 120.0, true));
+                Circles.Add(new CircleSpec("下圆", 105.12, 215.44, 120.0, true));
             }
             if (Strips == null) Strips = new List<StripSpec>();
             if (Strips.Count == 0)

@@ -42,8 +42,8 @@ Write-Host "exe : $exe"
 Write-Host "tmp : $tmp"
 Write-Host ""
 
-# 基线：先把两个排版开关恢复默认，免得上次手工调试留下的设置影响判定
-Set-CfgValue { param($c) $c.Settings.BuilderBlankLine = $true; $c.Settings.ArchiveAtBottom = $false; $c.Settings.ByVolume = $false; $c.Settings.Total = 1 }
+# 基线：先把两个排版开关和圆直径恢复成默认值，免得上次手工调试留下的设置影响判定
+Set-CfgValue { param($c) $c.Settings.BuilderBlankLine = $true; $c.Settings.ArchiveAtBottom = $false; $c.Settings.ByVolume = $false; $c.Settings.Total = 1; $c.Template.Circles[0].D = 120; $c.Template.Circles[1].D = 120 }
 
 # ---------- 1. 解析 CatalogData.js ----------
 $out = Run @('--parse', $sample, '--total', '1')
