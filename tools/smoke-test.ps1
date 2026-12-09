@@ -1,4 +1,4 @@
-# 光盘贴纸打印器 diskLabel —— 冒烟测试
+﻿# 光盘贴纸打印器 diskLabel —— 冒烟测试
 # 用法：pwsh -File .\tools\smoke-test.ps1 [-Keep]
 # 全部通过返回 0，有失败返回 1。测试过程不会向真实打印机出纸（只用「打印到文件」）。
 
@@ -13,7 +13,8 @@ $tmp  = Join-Path 'D:\tmp' ('smoke-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $py   = 'C:\Users\admin\.dsh\dsh-runtimes\dsh-next-primary-runtime\dependencies\python\python.exe'
 
 New-Item -ItemType Directory -Path $tmp -Force | Out-Null
-if (Test-Path $cfg) { Copy-Item $cfg "$cfg.smokebak" -Force }
+$cfgExisted = Test-Path $cfg
+if ($cfgExisted) { Copy-Item $cfg "$cfg.smokebak" -Force }
 
 $script:results = @()
 function Check {
@@ -41,6 +42,13 @@ Write-Host "=== diskLabel 冒烟测试 ===" -ForegroundColor Cyan
 Write-Host "exe : $exe"
 Write-Host "tmp : $tmp"
 Write-Host ""
+
+# 刚克隆下来的目录没有配置：先让程序自己生成一份默认配置（--parse 会写回配置）
+if (-not (Test-Path $cfg)) {
+    & $exe --parse $sample 2>&1 | Out-Null
+    if (-not (Test-Path $cfg)) { throw "生成默认配置失败: $cfg" }
+    Write-Host "已生成默认配置: $cfg" -ForegroundColor DarkGray
+}
 
 # 基线：先把两个排版开关和圆直径恢复成默认值，免得上次手工调试留下的设置影响判定
 Set-CfgValue { param($c) $c.Settings.BuilderBlankLine = $true; $c.Settings.ArchiveAtBottom = $false; $c.Settings.ByVolume = $false; $c.Settings.Total = 1; $c.Template.Circles[0].D = 120; $c.Template.Circles[1].D = 120 }
@@ -314,6 +322,7 @@ Check '空内容-渲染不报错' (-not ($o -match 'Exception|失败')) ''
 
 # ---------- 收尾 ----------
 if (Test-Path "$cfg.smokebak") { Move-Item "$cfg.smokebak" $cfg -Force }
+elseif (-not $cfgExisted -and (Test-Path $cfg)) { Remove-Item $cfg -Force }   # 本来是干净目录，跑完还原成干净
 if (-not $Keep) { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 
 $failed = $script:results | Where-Object { -not $_.OK }
