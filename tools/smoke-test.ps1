@@ -1,4 +1,4 @@
-# 光盘贴纸打印器 diskLabel —— 冒烟测试
+﻿# 光盘贴纸打印器 diskLabel —— 冒烟测试
 # 用法：pwsh -File .\tools\smoke-test.ps1 [-Keep]
 # 全部通过返回 0，有失败返回 1。测试过程不会向真实打印机出纸（只用「打印到文件」）。
 
@@ -8,11 +8,27 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $exe  = Join-Path $root 'diskLabel.exe'
 $cfg  = Join-Path $root 'diskLabel.config.json'
-$sample = Join-Path $root '样本\南宁市殡葬服务管理处 南宁市殡葬服务管理处集资楼（系列）'
+$sample = Join-Path 'D:\tmp' 'smoke-fixture-测试集资楼（系列）'
 $tmp  = Join-Path 'D:\tmp' ('smoke-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $py   = 'C:\Users\admin\.dsh\dsh-runtimes\dsh-next-primary-runtime\dependencies\python\python.exe'
 
 New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+
+# ---------- 测试样本：自己造一份，和真实刻盘目录同构（不依赖仓库里的真实档案数据） ----------
+New-Item -ItemType Directory -Path (Join-Path $sample '测试建设单位 测试集资楼1号楼\1804163-1804192') -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $sample '测试建设单位 测试集资楼1号楼人防工程\1805960-1805962') -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $sample '声像档案 测试建设单位 测试集资楼1号楼') -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $sample '声像档案 测试建设单位 测试集资楼1号楼人防工程') -Force | Out-Null
+Set-Content -LiteralPath (Join-Path $sample 'CatalogData.js') -Encoding UTF8 -Value @'
+const CatalogData = {
+  "卷组目录表_1804163-1804192": [
+    { "档案组号": "1804163-1804192", "建设单位": "测试建设单位", "项目名称": "测试集资楼1号楼", "案卷数量": "30" }
+  ],
+  "卷组目录表_1805960-1805962": [
+    { "档案组号": "1805960-1805962", "建设单位": "测试建设单位", "项目名称": "测试集资楼1号楼人防工程", "案卷数量": "3" }
+  ]
+}
+'@
 $cfgExisted = Test-Path $cfg
 if ($cfgExisted) { Copy-Item $cfg "$cfg.smokebak" -Force }
 
@@ -55,8 +71,8 @@ Set-CfgValue { param($c) $c.Settings.BuilderBlankLine = $true; $c.Settings.Archi
 
 # ---------- 1. 解析 CatalogData.js ----------
 $out = Run @('--parse', $sample, '--total', '1')
-Check '解析-建设单位' ($out -match '建设单位  : 南宁市殡葬服务管理处') ''
-Check '解析-两个项目名' ($out -match '南宁市殡葬服务管理处集资楼1号楼 \| 南宁市殡葬服务管理处集资楼1号楼人防工程') ''
+Check '解析-建设单位' ($out -match '建设单位  : 测试建设单位') ''
+Check '解析-两个项目名' ($out -match '测试集资楼1号楼 \| 测试集资楼1号楼人防工程') ''
 Check '解析-档案号合并' ($out -match '1804163-1804192、1805960-1805962') ''
 Check '解析-忽略声像档案' ($out -match '已忽略.*声像档案') ''
 Check '解析-来源标记' ($out -match '来源      : CatalogData.js') ''
@@ -65,8 +81,8 @@ Check '解析-来源标记' ($out -match '来源      : CatalogData.js') ''
 $m0 = Run @('--parse', $sample, '--mode', '0', '--total', '1')
 $m1 = Run @('--parse', $sample, '--mode', '1', '--total', '1')
 $m2 = Run @('--parse', $sample, '--mode', '2', '--total', '1')
-Check '精简-原样两行' ($m0 -match '精简结果  : 南宁市殡葬服务管理处集资楼1号楼 / 南宁市殡葬服务管理处集资楼1号楼人防工程') ''
-Check '精简-包含合并' ($m1 -match '精简结果  : 南宁市殡葬服务管理处集资楼1号楼、人防工程') ''
+Check '精简-原样两行' ($m0 -match '精简结果  : 测试集资楼1号楼 / 测试集资楼1号楼人防工程') ''
+Check '精简-包含合并' ($m1 -match '精简结果  : 测试集资楼1号楼、人防工程') ''
 
 # 自造案例：1#楼 + 2#楼
 $case = Join-Path $tmp '南宁信义创置业有限公司 南宁信义创（系列）'
@@ -99,7 +115,7 @@ Check '逐卷组-每张一个项目' ([regex]::Matches($byVol, '圆「(上圆|�
 
 # 只打一个项目
 $one = Run @('--parse', $sample, '--volumes', '2', '--by-volume')
-Check '逐卷组-只打一个项目' (($one -match '已选择卷组: 南宁市殡葬服务管理处集资楼1号楼人防工程') -and ($one -match '张数 1，页数 1')) ''
+Check '逐卷组-只打一个项目' (($one -match '已选择卷组: 测试集资楼1号楼人防工程') -and ($one -match '张数 1，页数 1')) ''
 
 # 连续号段合并 / 不连续保持
 $bom = Join-Path $tmp '测试单位 测试管网工程'
@@ -156,7 +172,7 @@ $bottom = Run @('--parse', $sample, '--archive-bottom', '--total', '1')
 Check '排版-档案号下置' ($bottom -match '空行=True，档案号下置=True, 适配=True') ''
 Check '排版-档案号排到下半部分' (($bottom -match '\[下置\] y=3\d') -or ($bottom -match '\[下置\] y=4\d')) ''
 # 长内容不应被空行拖小：空行版放不下时自动退回
-$long = Run @('--builder', '南宁市殡葬服务管理处', '--projects', '南宁市殡葬服务管理处集资楼1号楼、2号楼、3号楼、人防工程、地下车库、配套用房', '--archive', '1804163-1804192、1805960-1805962、1806100-1806110', '--total', '1')
+$long = Run @('--builder', '测试建设单位', '--projects', '测试集资楼1号楼、2号楼、3号楼、人防工程、地下车库、配套用房', '--archive', '1804163-1804192、1805960-1805962、1806100-1806110', '--total', '1')
 Check '排版-长内容自动放弃空行' ($long -match '空行=False') ''
 # 字号被压小之后若还能空一行，要补上（此前只在基准字号试，单位与项目名会挤在一起）
 $mid = Run @('--builder', '南宁市创良建设投资有限责任公司', '--projects', '良庆区百灵小学及百灵初级中学建设工程项目（小学-教学楼、实验楼、综合楼、食堂、活动室及教师管理用房；中学-1号教学楼、2号教学楼、实验楼、后勤综合楼）', '--archive', '1798731-1798783', '--total', '1')
@@ -242,7 +258,7 @@ foreach ($n in 1, 2, 3, 4, 5, 6) {
 Check '分页-1~6 张页数与编号' $pageOk ($pageDetail -join '; ')
 
 # ---------- 5. 长内容自动缩字号且逐行不越界 ----------
-$o = Run @('--builder', '南宁市殡葬服务管理处', '--projects', '南宁市殡葬服务管理处集资楼1号楼、2号楼、3号楼、人防工程、地下车库、配套用房', '--archive', '1804163-1804192、1805960-1805962、1806100-1806110、1806200-1806210', '--total', '1')
+$o = Run @('--builder', '测试建设单位', '--projects', '测试集资楼1号楼、2号楼、3号楼、人防工程、地下车库、配套用房', '--archive', '1804163-1804192、1805960-1805962、1806100-1806110、1806200-1806210', '--total', '1')
 $fitOk = ($o -match '适配=True')
 $smallEnough = ([regex]::Matches($o, '字号 (\d+(\.\d+)?)pt') | ForEach-Object { [double]$_.Groups[1].Value } | Measure-Object -Maximum).Maximum -le 12.0
 Check '排版-长内容自动适配不越界' $fitOk ''
@@ -251,7 +267,7 @@ Check '排版-字号不超过基准值' $smallEnough ''
 # ---------- 6. 中心两圈禁区 ----------
 $backup = Get-Content $cfg -Raw -Encoding UTF8
 Set-CfgValue { param($c) $c.Template.HubHoleD = 15; $c.Template.HubRingD = 46 }
-$o = Run @('--builder', '南宁市殡葬服务管理处', '--projects', '南宁市殡葬服务管理处集资楼1号楼、人防工程', '--archive', '1804163-1804192', '--total', '1')
+$o = Run @('--builder', '测试建设单位', '--projects', '测试集资楼1号楼、人防工程', '--archive', '1804163-1804192', '--total', '1')
 $ys = [regex]::Matches($o, 'y=(-?\d+(\.\d+)?)mm w=') | ForEach-Object { [double]$_.Groups[1].Value } | Where-Object { $_ -lt 0 }
 $ringOk = $true
 foreach ($y in $ys) { if ($y -gt -23.0) { $ringOk = $false } }   # 禁区半径 23 + 1.5 安全
@@ -260,7 +276,7 @@ Check '禁区-文字避开中心两圈' ($ringOk -and $ys.Count -gt 0) ("负向�
 # ---------- 7. 导出 PNG / PDF ----------
 $png = Join-Path $tmp 'out.png'
 $pdf = Join-Path $tmp 'out.pdf'
-$o = Run @('--builder', '南宁市殡葬服务管理处', '--projects', '南宁市殡葬服务管理处集资楼1号楼、人防工程', '--archive', '1804163-1804192、1805960-1805962', '--total', '3', '--render', $png, '--pdf', $pdf, '--dpi', '200')
+$o = Run @('--builder', '测试建设单位', '--projects', '测试集资楼1号楼、人防工程', '--archive', '1804163-1804192、1805960-1805962', '--total', '3', '--render', $png, '--pdf', $pdf, '--dpi', '200')
 Check '导出-PNG 生成' ((Test-Path $png) -and ((Get-Item $png).Length -gt 20kb)) ''
 Check '导出-PDF 生成' ((Test-Path $pdf) -and ((Get-Item $pdf).Length -gt 20kb)) ''
 $header = [System.IO.File]::ReadAllBytes($pdf)[0..7] | ForEach-Object { [char]$_ }
