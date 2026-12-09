@@ -1,4 +1,4 @@
-﻿# 光盘贴纸打印器 diskLabel —— 冒烟测试
+# 光盘贴纸打印器 diskLabel —— 冒烟测试
 # 用法：pwsh -File .\tools\smoke-test.ps1 [-Keep]
 # 全部通过返回 0，有失败返回 1。测试过程不会向真实打印机出纸（只用「打印到文件」）。
 
@@ -292,6 +292,12 @@ $pfOk = (Test-Path $pf) -and ((Get-Item $pf).Length -gt 10kb)
 Check '打印-到文件出图' $pfOk ''
 Check '打印-纸张为 A4' ($o -match '打印纸张: A4 \(210') ''
 Check '打印-页数正确' ($o -match '已发送第 2/2 页') ''
+
+# 校准页走的是「没有内容页」的特殊路径，以前会被「没有可打印的页面」挡掉
+$cpf = Join-Path $tmp 'calib.pdf'
+$oc = Run @('--print-calib', '--print-to-file', $cpf, '--printer', 'Microsoft Print to PDF')
+Check '校准页-可以打印（不再报没有页面）' (($oc -match '已发送打印.*（校准页）') -and (Test-Path $cpf) -and ((Get-Item $cpf).Length -gt 10kb)) ''
+Check '校准页-不叠加微调、不自动扣硬边距' (($oc -match '偏移=\(0\.0,0\.0\)mm 校准页=True') -and ($oc -match '自动补偿=False')) ''
 
 # 基准微调：所有打印机默认 -3.8 / -2.9；没有记录的打印机要自动套用
 $cfgNow = Read-Cfg

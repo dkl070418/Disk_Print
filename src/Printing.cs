@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
@@ -204,10 +204,10 @@ namespace DiskLabel
                 pages.Add(req.Pages[req.OnlyPageIndex]);
             else if (req.Pages != null)
                 pages.AddRange(req.Pages);
-            if (pages.Count == 0) { error = "没有可打印的页面"; return false; }
+            if (pages.Count == 0 && !req.Calibration) { error = "没有可打印的页面"; return false; }
 
             Log.Info("开始打印: 打印机={0} 纸张={1} 页数={2} 偏移=({3:0.0},{4:0.0})mm 校准页={5}",
-                req.PrinterName, req.PaperName, pages.Count, req.OffsetX, req.OffsetY, req.Calibration);
+                req.PrinterName, req.PaperName, req.Calibration ? 1 : pages.Count, req.OffsetX, req.OffsetY, req.Calibration);
             ReportPaperSize(req.PrinterName, req.PaperName);
 
             try

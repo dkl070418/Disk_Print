@@ -56,7 +56,7 @@ namespace DiskLabel
             string parseDir = null, renderOut = null, pdfOut = null, calibOut = null, shotOut = null, shotDlg = null;
             string builder = null, projects = null, archive = null;
             int total = cfg.Settings.Total, page = 0, dpi = 200, mode = cfg.Settings.CondenseMode;
-            bool guides = true, doPrint = false, listPrinters = false, byVolume = false;
+            bool guides = true, doPrint = false, listPrinters = false, byVolume = false, printCalib = false;
             bool mergeCross = cfg.Settings.ArchiveMergeCrossVolume;
             bool optBlankLine = cfg.Settings.BuilderBlankLine, optArchiveBottom = cfg.Settings.ArchiveAtBottom;
             string printer = null, printToFile = null, volSel = null, shotPick = null, shotPickOut = null, shotZoom = null;
@@ -84,6 +84,7 @@ namespace DiskLabel
                     case "--printer": printer = Next(args, ref i); break;
                     case "--printers": listPrinters = true; break;
                     case "--print": doPrint = true; break;
+                    case "--print-calib": doPrint = true; printCalib = true; break;
                     case "--print-to-file": doPrint = true; printToFile = Next(args, ref i); break;
                     case "--no-guides": guides = false; break;
                     case "--by-volume": byVolume = true; break;
@@ -457,20 +458,25 @@ namespace DiskLabel
                 {
                     PrinterUtil.PrintRequest req = new PrinterUtil.PrintRequest();
                     req.Template = cfg.Template;
-                    req.Pages = pages;
+                    req.Calibration = printCalib;
+                    req.Pages = printCalib ? new List<PageModel>() : pages;
                     req.Settings = cfg.Settings;
                     req.PrinterName = printer != null ? printer : (string.IsNullOrEmpty(cfg.Settings.PrinterName)
                         ? PrinterUtil.DefaultPrinterName() : cfg.Settings.PrinterName);
                     req.PaperName = cfg.Settings.PaperName;
                     // 按「打印机 + 纸张」取微调；没记录过的机器自动套用基准微调
                     PrinterOffset po = cfg.EnsureOffset(req.PrinterName, req.PaperName);
-                    req.OffsetX = po.X;
-                    req.OffsetY = po.Y;
-                    Console.WriteLine(string.Format("微调: X={0:0.0} Y={1:0.0} mm（基准 {2:0.0}/{3:0.0}）",
-                        po.X, po.Y, cfg.Settings.BaseOffsetX, cfg.Settings.BaseOffsetY));
+                    req.OffsetX = printCalib ? 0 : po.X;
+                    req.OffsetY = printCalib ? 0 : po.Y;
+                    if (!printCalib)
+                        Console.WriteLine(string.Format("微调: X={0:0.0} Y={1:0.0} mm（基准 {2:0.0}/{3:0.0}）",
+                            po.X, po.Y, cfg.Settings.BaseOffsetX, cfg.Settings.BaseOffsetY));
+                    // 与界面保持一致：默认不自动扣硬边距，免得命令行与 GUI 打出不同位置
+                    req.AutoHardMargin = cfg.Settings.AutoHardMargin;
                     req.PrintToFile = printToFile;
                     string err;
-                    if (PrinterUtil.Print(req, out err)) Console.WriteLine("已发送打印: " + req.PrinterName);
+                    if (PrinterUtil.Print(req, out err))
+                        Console.WriteLine("已发送打印: " + req.PrinterName + (printCalib ? "（校准页）" : ""));
                     else { Console.WriteLine("打印失败: " + err); rc = 1; }
                 }
             }
