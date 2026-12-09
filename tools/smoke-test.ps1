@@ -279,10 +279,10 @@ Check '打印-页数正确' ($o -match '已发送第 2/2 页') ''
 
 # 基准微调：所有打印机默认 -3.8 / -2.9；没有记录的打印机要自动套用
 $cfgNow = Read-Cfg
-Check '微调-配置里内置基准' (($cfgNow.CfgVersion -ge 3) -and ($cfgNow.Settings.BaseOffsetX -eq -3.8) -and ($cfgNow.Settings.BaseOffsetY -eq -2.9)) ''
+Check '微调-基准已折进坐标（微调归零）' (($cfgNow.CfgVersion -ge 4) -and ($cfgNow.Settings.BaseOffsetX -eq 0) -and ($cfgNow.Settings.BaseOffsetY -eq 0)) ''
 Set-CfgValue { param($c) $c.PrinterOffsets = @() }
 $o2 = Run @('--print-to-file', (Join-Path $tmp 'offset.pdf'), '--printer', 'Microsoft Print to PDF', '--builder', '测试单位', '--projects', '测试项目', '--archive', '1234567-1234569', '--total', '1')
-Check '微调-新打印机自动套用基准' ($o2 -match '微调: X=-3\.8 Y=-2\.9 mm（基准 -3\.8/-2\.9）') ''
+Check '微调-新打印机按基准（0）起步' ($o2 -match '微调: X=0\.0 Y=0\.0 mm（基准 0\.0/0\.0）') ''
 
 # ---------- 9. 校准页 ----------
 $cal = Join-Path $tmp 'calib.png'
@@ -316,7 +316,7 @@ Check '配置-写入内圈参数' ($c.Template.HubRingD -eq 46) ("HubRingD=" + $
 Check '配置-模板几何完整' ($c.Template.Circles.Count -eq 2 -and $c.Template.Strips.Count -eq 2) ''
 # 圆心是实测值，不该被程序改动；直径允许用户按自己那批贴纸微调（110~130 mm 都算正常）
 $d0 = [double]$c.Template.Circles[0].D
-Check '配置-图片坐标与实测一致' ([math]::Abs($c.Template.Circles[0].CX - 105.12) -lt 0.01 -and $d0 -ge 110 -and $d0 -le 130) ("上圆 D=" + $d0)
+Check '配置-圆心已折入扫描偏差' ([math]::Abs($c.Template.Circles[0].CX - 101.32) -lt 0.01 -and [math]::Abs($c.Template.Circles[0].CY - 79.52) -lt 0.01 -and $d0 -ge 110 -and $d0 -le 130) ("上圆 (" + $c.Template.Circles[0].CX + ", " + $c.Template.Circles[0].CY + ") D=" + $d0)
 
 # ---------- 12. 字体缺失回退 ----------
 Set-CfgValue { param($c) $c.Template.FontName = '不存在的字体名字' }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -868,7 +868,7 @@ namespace DiskLabel
             _tip.SetToolTip(_chkAutoMargin, "驱动把原点放在可打印区左上角，会造成整体右下偏移。\r\n"
                 + "若实测偏差接近该驱动报告的硬边距，勾上可一次抵消；否则用「偏差校准…」按实测填微调。");
             _tip.SetToolTip(_numOffX, "微调按「打印机 + 纸张」分别保存；切换打印机时自动载入对应数值。\r\n"
-                + "内置基准 X=-3.8 Y=-2.9（所有打印机都要的那点固定偏移），新打印机自动套用。\r\n"
+                + "圆心的扫描偏差已折进模板坐标，微调默认 0；个别机器还差一点时再改数字。\r\n"
                 + "当前：" + S.PrinterName + " / " + S.PaperName);
             _tip.SetToolTip(_numOffY, "同上：每台打印机、每种纸张各自记一套微调。");
             _tip.SetToolTip(_preview, "双击：适应窗口 / 100%；滚轮缩放；左键拖动；PgUp/PgDn 翻页");
@@ -1106,7 +1106,7 @@ namespace DiskLabel
             S.OffsetX = po.X;
             S.OffsetY = po.Y;
             Log.Info("载入微调: {0} / {1} = ({2:0.0}, {3:0.0}) mm{4}", printer, paper, po.X, po.Y,
-                seeded ? string.Format("（新打印机，已按基准 X={0:0.0} Y={1:0.0}）", S.BaseOffsetX, S.BaseOffsetY) : "");
+                seeded ? string.Format("（新打印机，按基准 X={0:0.0} Y={1:0.0}）", S.BaseOffsetX, S.BaseOffsetY) : "");
         }
 
         private void OnOffsetChanged()
@@ -1578,7 +1578,7 @@ namespace DiskLabel
                 l3.ForeColor = Color.FromArgb(120, 128, 140);
                 f.Controls.Add(l3);
 
-                Label l4 = MkLabel("程序已内置基准 -3.8 / -2.9（各打印机都要的那点固定偏移）；只有这台机器还差一点时才改上面两个数。", 14, 146);
+                Label l4 = MkLabel("圆心已折入扫描偏差（-3.8 / -2.9 mm），微调默认 0；只有这台机器还差一点时才改上面两个数。", 14, 146);
                 l4.AutoSize = false;
                 l4.SetBounds(14, 146, 492, 34);
                 l4.ForeColor = Color.FromArgb(120, 128, 140);

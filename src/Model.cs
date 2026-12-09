@@ -71,6 +71,16 @@ namespace DiskLabel
         /// <summary>中心内圈（压线/内圈）直径 mm，0 = 没有；文字同时避开内孔与内圈</summary>
         public double HubRingD { get; set; }
 
+        /// <summary>
+        /// 扫描件坐标 → 纸张真实坐标的系统偏差（mm）。
+        /// 2026-12-09 用户实测：不管换哪台打印机，内容都整体偏右下 3.8 × 2.9 mm；
+        /// 说明偏差来自「圆心是从扫描件上量的」（扫描时纸张在玻璃板上就偏了这么多），
+        /// 而不是某台打印机的原点问题 —— 所以把它直接折进圆心坐标，PDF/预览/打印就都对齐了。
+        /// 以后重新扫描量圆心时，把这个常数归零即可。
+        /// </summary>
+        public const double ScanShiftX = -3.8;
+        public const double ScanShiftY = -2.9;
+
         public static TemplateConfig CreateDefault()
         {
             TemplateConfig t = new TemplateConfig();
@@ -87,12 +97,13 @@ namespace DiskLabel
             t.HubHoleD = 15.0;   // 实测：盘片中心穿孔约 ⌀15（第二张扫描件）
             t.HubRingD = 46.0;   // 实测：中心内圈压线约 ⌀46
             t.Circles = new List<CircleSpec>();
-            // 扫描件量到 ⌀118；2026-12-09 用户按手头贴纸复核为 ⌀120，默认取 120
-            t.Circles.Add(new CircleSpec("上圆", 105.12, 82.42, 120.0, true));
-            t.Circles.Add(new CircleSpec("下圆", 105.12, 215.44, 120.0, true));
+            // 扫描件量到的圆心是 (105.12, 82.42) / (105.12, 215.44)、直径 ⌀118；
+            // 直径按用户实物复核取 ⌀120；圆心加上扫描偏差（ScanShift）才是纸张上的真实位置。
+            t.Circles.Add(new CircleSpec("上圆", 105.12 + ScanShiftX, 82.42 + ScanShiftY, 120.0, true));
+            t.Circles.Add(new CircleSpec("下圆", 105.12 + ScanShiftX, 215.44 + ScanShiftY, 120.0, true));
             t.Strips = new List<StripSpec>();
-            t.Strips.Add(new StripSpec("左方", 24.50, 148.80, 26.30, 80.90, false));
-            t.Strips.Add(new StripSpec("右方", 185.70, 149.00, 26.20, 81.00, false));
+            t.Strips.Add(new StripSpec("左方", 24.50 + ScanShiftX, 148.80 + ScanShiftY, 26.30, 80.90, false));
+            t.Strips.Add(new StripSpec("右方", 185.70 + ScanShiftX, 149.00 + ScanShiftY, 26.20, 81.00, false));
             return t;
         }
 
@@ -114,8 +125,8 @@ namespace DiskLabel
             if (Circles == null) Circles = new List<CircleSpec>();
             if (Circles.Count == 0)
             {
-                Circles.Add(new CircleSpec("上圆", 105.12, 82.42, 120.0, true));
-                Circles.Add(new CircleSpec("下圆", 105.12, 215.44, 120.0, true));
+                Circles.Add(new CircleSpec("上圆", 105.12 + ScanShiftX, 82.42 + ScanShiftY, 120.0, true));
+                Circles.Add(new CircleSpec("下圆", 105.12 + ScanShiftX, 215.44 + ScanShiftY, 120.0, true));
             }
             if (Strips == null) Strips = new List<StripSpec>();
             if (Strips.Count == 0)
@@ -161,9 +172,9 @@ namespace DiskLabel
         public int WindowHeight { get; set; }
         public bool WindowMaximized { get; set; }
         /// <summary>
-        /// 基准微调（mm）：每台打印机/每种纸张默认都用这一套值。
-        /// 实测所有打印机都要 X=-3.8、Y=-2.9 才正，说明这是「驱动把原点放在可打印区左上角、
-        /// 而该点比纸张物理边角内缩约 3.8×2.9 mm」的固定量，与具体机器无关。
+        /// 基准微调（mm）：每台打印机/每种纸张的默认值。
+        /// 2026-12-09 起，原先靠它补的 -3.8/-2.9 已经折进模板圆心坐标（TemplateConfig.ScanShift），
+        /// 所以默认回到 0；留着这个字段是为了将来贴纸换批次时还能给所有打印机一个共同起点。
         /// </summary>
         public double BaseOffsetX { get; set; }
         public double BaseOffsetY { get; set; }
@@ -172,10 +183,10 @@ namespace DiskLabel
         {
             AppSettings s = new AppSettings();
             s.Total = 1;
-            s.BaseOffsetX = -3.8;
-            s.BaseOffsetY = -2.9;
-            s.OffsetX = s.BaseOffsetX;
-            s.OffsetY = s.BaseOffsetY;
+            s.BaseOffsetX = 0;
+            s.BaseOffsetY = 0;
+            s.OffsetX = 0;
+            s.OffsetY = 0;
             s.ShowGuides = true;
             s.PrintGuides = false;
             s.IgnoreAudioVisual = true;
@@ -236,9 +247,10 @@ namespace DiskLabel
         public static AppConfig Load(string path)
         {
             AppConfig cfg = null;
+            bool loadedFromFile = File.Exists(path);
             try
             {
-                if (File.Exists(path))
+                if (loadedFromFile)
                 {
                     string json = File.ReadAllText(path, Encoding.UTF8);
                     JavaScriptSerializer ser = new JavaScriptSerializer();
@@ -253,10 +265,13 @@ namespace DiskLabel
                 TryBackup(path);
             }
             if (cfg == null) cfg = new AppConfig();
+            if (!loadedFromFile) cfg.CfgVersion = 4;   // 新配置直接是最新结构，不走迁移
             if (cfg.Template == null) cfg.Template = TemplateConfig.CreateDefault();
             cfg.Template.Repair();
             if (cfg.Settings == null) cfg.Settings = AppSettings.CreateDefault();
             if (cfg.Settings.Volumes == null) cfg.Settings.Volumes = new List<VolumeInfo>();
+            if (cfg.PrinterOffsets == null) cfg.PrinterOffsets = new List<PrinterOffset>();
+            if (cfg.History == null) cfg.History = new List<HistoryEntry>();
             if (cfg.CfgVersion < 2)
             {
                 // v2 起：单位与项目名之间默认空一行（老配置里没有这个字段）
@@ -264,17 +279,41 @@ namespace DiskLabel
                 cfg.CfgVersion = 2;
                 Log.Info("配置已迁移到 v2：建设单位与项目名之间默认空一行");
             }
-            if (cfg.CfgVersion < 3)
+            if (cfg.CfgVersion < 4)
             {
-                // v3 起：内置基准微调（所有打印机都要的固定偏移）
-                if (cfg.Settings.BaseOffsetX == 0 && cfg.Settings.BaseOffsetY == 0)
+                // v4：原先靠「基准微调 -3.8/-2.9」补的那点偏移，折进模板圆心坐标；
+                // 各打印机微调里含的同一份量要扣掉，免得折两次（总补偿量保持不变）。
+                if (loadedFromFile)
                 {
-                    cfg.Settings.BaseOffsetX = -3.8;
-                    cfg.Settings.BaseOffsetY = -2.9;
+                    bool hadBase = cfg.Settings.BaseOffsetX != 0 || cfg.Settings.BaseOffsetY != 0;
+                    double oldX = hadBase ? cfg.Settings.BaseOffsetX : -3.8;
+                    double oldY = hadBase ? cfg.Settings.BaseOffsetY : -2.9;
+                    if (oldX != 0 || oldY != 0)
+                    {
+                        foreach (PrinterOffset po in cfg.PrinterOffsets)
+                        {
+                            po.X -= oldX;
+                            po.Y -= oldY;
+                        }
+                        cfg.Settings.OffsetX -= oldX;
+                        cfg.Settings.OffsetY -= oldY;
+                    }
+                    foreach (CircleSpec c in cfg.Template.Circles)
+                    {
+                        c.CX += TemplateConfig.ScanShiftX;
+                        c.CY += TemplateConfig.ScanShiftY;
+                    }
+                    foreach (StripSpec st in cfg.Template.Strips)
+                    {
+                        st.CX += TemplateConfig.ScanShiftX;
+                        st.CY += TemplateConfig.ScanShiftY;
+                    }
+                    Log.Info("配置已迁移到 v4：圆心折入扫描偏差 ({0:0.0}, {1:0.0}) mm，微调扣回 {2:0.0}/{3:0.0}",
+                        TemplateConfig.ScanShiftX, TemplateConfig.ScanShiftY, oldX, oldY);
                 }
-                cfg.CfgVersion = 3;
-                Log.Info("配置已迁移到 v3：基准微调 X={0:0.0} Y={1:0.0} mm",
-                    cfg.Settings.BaseOffsetX, cfg.Settings.BaseOffsetY);
+                cfg.Settings.BaseOffsetX = 0;
+                cfg.Settings.BaseOffsetY = 0;
+                cfg.CfgVersion = 4;
             }
 
             if (cfg.Settings.WindowWidth <= 0)
@@ -283,8 +322,6 @@ namespace DiskLabel
                 cfg.Settings.WindowHeight = 900;
                 cfg.Settings.WindowMaximized = true;      // 旧配置没有这些字段时，默认最大化
             }
-            if (cfg.PrinterOffsets == null) cfg.PrinterOffsets = new List<PrinterOffset>();
-            if (cfg.History == null) cfg.History = new List<HistoryEntry>();
             return cfg;
         }
 
