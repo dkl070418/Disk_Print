@@ -131,8 +131,8 @@ namespace DiskLabel
             if (Strips == null) Strips = new List<StripSpec>();
             if (Strips.Count == 0)
             {
-                Strips.Add(new StripSpec("左方", 24.50, 148.80, 26.30, 80.90, false));
-                Strips.Add(new StripSpec("右方", 185.70, 149.00, 26.20, 81.00, false));
+                Strips.Add(new StripSpec("左方", 24.50 + ScanShiftX, 148.80 + ScanShiftY, 26.30, 80.90, false));
+                Strips.Add(new StripSpec("右方", 185.70 + ScanShiftX, 149.00 + ScanShiftY, 26.20, 81.00, false));
             }
         }
     }
