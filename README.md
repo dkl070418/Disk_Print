@@ -1,8 +1,11 @@
-# 光盘贴纸打印器 diskLabel v1.0
+﻿# 光盘贴纸打印器 diskLabel v1.0
 
 把「改 DOCX 排版 → 打印」换成「读刻盘目录 / 手填几栏 → 一键打印」。
 面向 A4 光盘贴纸（2 个 ⌀118 mm 圆 + 2 条 26×81 mm 方条），文字按绝对毫米坐标排版。
 （2026-12-09 用户按手头那批贴纸复核：圆更接近 ⌀120，默认取 120；圆心另加了 -3.8/-2.9 的扫描偏差修正，见第六节。）
+
+**当前版本：v1.0（2026-12-09 定稿）** — exe 里带版本信息（属性里可见 1.0.0.0），
+成品包用 `tools\make-release.ps1` 打：`dist\diskLabel-v1.0\`（exe + 快速上手.txt + README.md + 图标预览.png）与同名 zip。
 
 ![界面](_design/ui.png)
 
@@ -244,6 +247,16 @@ pwsh -File .\tools\audit-parse.ps1 -Structure             # 只看目录结构�
 
 结果写入 `tools\audit-parse-result.txt`。最近一次（2026-12-09）：
 `\\smx-3\扫描&汇总\3.完结项目` 的 #房建/#工业/#市政 共 **253 个目录：249 PASS、3 WARN、0 FAIL、1 SKIP**（无号段目录）。
+
+## 九点五、打成品包
+
+```powershell
+pwsh -File .\tools\make-release.ps1              # 默认 1.0
+pwsh -File .\tools\make-release.ps1 -Version 1.1
+```
+
+会先编译，然后生成 `dist\diskLabel-v<版本>\`（`diskLabel.exe` + `快速上手.txt` + `README.md` + `图标预览.png`）
+和同名 zip。配置不打包 —— 首次运行自动生成，默认值就是当前这版（⌀120 圆、已折入扫描偏差、微调 0/0）。
 
 ## 十、重新编译
 

@@ -1,4 +1,4 @@
-# 光盘贴纸打印器 diskLabel —— 冒烟测试
+﻿# 光盘贴纸打印器 diskLabel —— 冒烟测试
 # 用法：pwsh -File .\tools\smoke-test.ps1 [-Keep]
 # 全部通过返回 0，有失败返回 1。测试过程不会向真实打印机出纸（只用「打印到文件」）。
 
@@ -67,7 +67,7 @@ if (-not (Test-Path $cfg)) {
 }
 
 # 基线：先把两个排版开关和圆直径恢复成默认值，免得上次手工调试留下的设置影响判定
-Set-CfgValue { param($c) $c.Settings.BuilderBlankLine = $true; $c.Settings.ArchiveAtBottom = $false; $c.Settings.ByVolume = $false; $c.Settings.Total = 1; $c.Template.Circles[0].D = 120; $c.Template.Circles[1].D = 120 }
+Set-CfgValue { param($c) $c.Settings.BuilderBlankLine = $true; $c.Settings.ArchiveAtBottom = $false; $c.Settings.ByVolume = $false; $c.Settings.Total = 1; $c.Template.Circles[0].D = 120; $c.Template.Circles[1].D = 120; $c.Template.Circles[0].Print = $true; $c.Template.Circles[1].Print = $true; $c.Template.Strips[0].Print = $false; $c.Template.Strips[1].Print = $false }
 
 # ---------- 1. 解析 CatalogData.js ----------
 $out = Run @('--parse', $sample, '--total', '1')
