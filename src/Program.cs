@@ -462,8 +462,12 @@ namespace DiskLabel
                     req.PrinterName = printer != null ? printer : (string.IsNullOrEmpty(cfg.Settings.PrinterName)
                         ? PrinterUtil.DefaultPrinterName() : cfg.Settings.PrinterName);
                     req.PaperName = cfg.Settings.PaperName;
-                    req.OffsetX = cfg.Settings.OffsetX;
-                    req.OffsetY = cfg.Settings.OffsetY;
+                    // 按「打印机 + 纸张」取微调；没记录过的机器自动套用基准微调
+                    PrinterOffset po = cfg.EnsureOffset(req.PrinterName, req.PaperName);
+                    req.OffsetX = po.X;
+                    req.OffsetY = po.Y;
+                    Console.WriteLine(string.Format("微调: X={0:0.0} Y={1:0.0} mm（基准 {2:0.0}/{3:0.0}）",
+                        po.X, po.Y, cfg.Settings.BaseOffsetX, cfg.Settings.BaseOffsetY));
                     req.PrintToFile = printToFile;
                     string err;
                     if (PrinterUtil.Print(req, out err)) Console.WriteLine("已发送打印: " + req.PrinterName);

@@ -160,13 +160,22 @@ namespace DiskLabel
         public int WindowWidth { get; set; }
         public int WindowHeight { get; set; }
         public bool WindowMaximized { get; set; }
+        /// <summary>
+        /// 基准微调（mm）：每台打印机/每种纸张默认都用这一套值。
+        /// 实测所有打印机都要 X=-3.8、Y=-2.9 才正，说明这是「驱动把原点放在可打印区左上角、
+        /// 而该点比纸张物理边角内缩约 3.8×2.9 mm」的固定量，与具体机器无关。
+        /// </summary>
+        public double BaseOffsetX { get; set; }
+        public double BaseOffsetY { get; set; }
 
         public static AppSettings CreateDefault()
         {
             AppSettings s = new AppSettings();
             s.Total = 1;
-            s.OffsetX = 0;
-            s.OffsetY = 0;
+            s.BaseOffsetX = -3.8;
+            s.BaseOffsetY = -2.9;
+            s.OffsetX = s.BaseOffsetX;
+            s.OffsetY = s.BaseOffsetY;
             s.ShowGuides = true;
             s.PrintGuides = false;
             s.IgnoreAudioVisual = true;
@@ -255,6 +264,18 @@ namespace DiskLabel
                 cfg.CfgVersion = 2;
                 Log.Info("配置已迁移到 v2：建设单位与项目名之间默认空一行");
             }
+            if (cfg.CfgVersion < 3)
+            {
+                // v3 起：内置基准微调（所有打印机都要的固定偏移）
+                if (cfg.Settings.BaseOffsetX == 0 && cfg.Settings.BaseOffsetY == 0)
+                {
+                    cfg.Settings.BaseOffsetX = -3.8;
+                    cfg.Settings.BaseOffsetY = -2.9;
+                }
+                cfg.CfgVersion = 3;
+                Log.Info("配置已迁移到 v3：基准微调 X={0:0.0} Y={1:0.0} mm",
+                    cfg.Settings.BaseOffsetX, cfg.Settings.BaseOffsetY);
+            }
 
             if (cfg.Settings.WindowWidth <= 0)
             {
@@ -313,9 +334,11 @@ namespace DiskLabel
                 p = new PrinterOffset();
                 p.Printer = printer;
                 p.Paper = paper;
-                p.X = 0;
-                p.Y = 0;
+                // 新打印机/纸张：先用基准微调，个别机器偏了再自己改数字
+                p.X = Settings != null ? Settings.BaseOffsetX : 0;
+                p.Y = Settings != null ? Settings.BaseOffsetY : 0;
                 PrinterOffsets.Add(p);
+                Log.Info("新打印机/纸张按基准微调: {0} / {1} = X{2:0.0} Y{3:0.0} mm", printer, paper, p.X, p.Y);
             }
             return p;
         }

@@ -868,6 +868,7 @@ namespace DiskLabel
             _tip.SetToolTip(_chkAutoMargin, "驱动把原点放在可打印区左上角，会造成整体右下偏移。\r\n"
                 + "若实测偏差接近该驱动报告的硬边距，勾上可一次抵消；否则用「偏差校准…」按实测填微调。");
             _tip.SetToolTip(_numOffX, "微调按「打印机 + 纸张」分别保存；切换打印机时自动载入对应数值。\r\n"
+                + "内置基准 X=-3.8 Y=-2.9（所有打印机都要的那点固定偏移），新打印机自动套用。\r\n"
                 + "当前：" + S.PrinterName + " / " + S.PaperName);
             _tip.SetToolTip(_numOffY, "同上：每台打印机、每种纸张各自记一套微调。");
             _tip.SetToolTip(_preview, "双击：适应窗口 / 100%；滚轮缩放；左键拖动；PgUp/PgDn 翻页");
@@ -1087,15 +1088,25 @@ namespace DiskLabel
             string printer = S.PrinterName ?? "";
             string paper = S.PaperName ?? "";
             PrinterOffset po = _cfg.FindOffset(printer, paper);
+            bool seeded = false;
+            if (po == null)
+            {
+                // 没记录过这台机器：直接按基准微调建一条，并落盘（省得每次换机器都重新填）
+                po = _cfg.EnsureOffset(printer, paper);
+                seeded = true;
+                SaveConfig();
+            }
             _loading = true;
             try
             {
-                _numOffX.Value = (decimal)(po == null ? 0 : po.X);
-                _numOffY.Value = (decimal)(po == null ? 0 : po.Y);
+                _numOffX.Value = (decimal)po.X;
+                _numOffY.Value = (decimal)po.Y;
             }
             finally { _loading = false; }
-            Log.Info("载入微调: {0} / {1} = ({2:0.0}, {3:0.0}) mm{4}", printer, paper,
-                po == null ? 0 : po.X, po == null ? 0 : po.Y, po == null ? "（该打印机无记录，按 0）" : "");
+            S.OffsetX = po.X;
+            S.OffsetY = po.Y;
+            Log.Info("载入微调: {0} / {1} = ({2:0.0}, {3:0.0}) mm{4}", printer, paper, po.X, po.Y,
+                seeded ? string.Format("（新打印机，已按基准 X={0:0.0} Y={1:0.0}）", S.BaseOffsetX, S.BaseOffsetY) : "");
         }
 
         private void OnOffsetChanged()
@@ -1559,13 +1570,15 @@ namespace DiskLabel
                 ny.Value = (decimal)(-(double)_numOffY.Value);
                 f.Controls.Add(ny);
 
-                Label l3 = MkLabel("（当前打印机 / 纸张的微调会被覆盖：" + S.PrinterName + " / " + S.PaperName + "）", 14, 120);
+                Label l3 = MkLabel("（当前：" + S.PrinterName + " / " + S.PaperName + "  微调 X="
+                    + ((double)_numOffX.Value).ToString("0.0") + " Y=" + ((double)_numOffY.Value).ToString("0.0")
+                    + "；点「填到微调」会覆盖这两个数）", 14, 120);
                 l3.AutoSize = false;
                 l3.SetBounds(14, 120, 492, 20);
                 l3.ForeColor = Color.FromArgb(120, 128, 140);
                 f.Controls.Add(l3);
 
-                Label l4 = MkLabel("若同一驱动报的硬边距与实测偏差接近，可勾「自动补偿驱动硬边距」让程序直接扣掉。", 14, 146);
+                Label l4 = MkLabel("程序已内置基准 -3.8 / -2.9（各打印机都要的那点固定偏移）；只有这台机器还差一点时才改上面两个数。", 14, 146);
                 l4.AutoSize = false;
                 l4.SetBounds(14, 146, 492, 34);
                 l4.ForeColor = Color.FromArgb(120, 128, 140);

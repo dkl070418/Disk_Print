@@ -1,4 +1,4 @@
-﻿# 光盘贴纸打印器 diskLabel —— 冒烟测试
+# 光盘贴纸打印器 diskLabel —— 冒烟测试
 # 用法：pwsh -File .\tools\smoke-test.ps1 [-Keep]
 # 全部通过返回 0，有失败返回 1。测试过程不会向真实打印机出纸（只用「打印到文件」）。
 
@@ -276,6 +276,13 @@ $pfOk = (Test-Path $pf) -and ((Get-Item $pf).Length -gt 10kb)
 Check '打印-到文件出图' $pfOk ''
 Check '打印-纸张为 A4' ($o -match '打印纸张: A4 \(210') ''
 Check '打印-页数正确' ($o -match '已发送第 2/2 页') ''
+
+# 基准微调：所有打印机默认 -3.8 / -2.9；没有记录的打印机要自动套用
+$cfgNow = Read-Cfg
+Check '微调-配置里内置基准' (($cfgNow.CfgVersion -ge 3) -and ($cfgNow.Settings.BaseOffsetX -eq -3.8) -and ($cfgNow.Settings.BaseOffsetY -eq -2.9)) ''
+Set-CfgValue { param($c) $c.PrinterOffsets = @() }
+$o2 = Run @('--print-to-file', (Join-Path $tmp 'offset.pdf'), '--printer', 'Microsoft Print to PDF', '--builder', '测试单位', '--projects', '测试项目', '--archive', '1234567-1234569', '--total', '1')
+Check '微调-新打印机自动套用基准' ($o2 -match '微调: X=-3\.8 Y=-2\.9 mm（基准 -3\.8/-2\.9）') ''
 
 # ---------- 9. 校准页 ----------
 $cal = Join-Path $tmp 'calib.png'
