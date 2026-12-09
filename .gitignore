@@ -1,0 +1,23 @@
+# diskLabel —— 不入库的文件
+
+# 运行日志（体积大，且含本机路径）
+logs/
+*.log
+
+# 编译产物：exe 由 build.ps1 现编，不占仓库体积（需要时自己编一份）
+*.exe
+*.pdb
+*.obj
+
+# 本机配置：打印机名、各打印机微调、历史记录、上次扫描到的内容，属于本机状态；
+# 首次运行会自动生成，模板几何的默认值在 src\Model.cs 的 TemplateConfig.CreateDefault() 里
+diskLabel.config.json
+*.smokebak
+*.bak
+
+# 测试与核对输出（含真实项目名、服务器路径、本机打印机信息）
+tools/*-result.txt
+tools/*.tmp
+
+# 样本目录里与贴纸排版无关的大文件（※更新挂接路径.exe 已被 *.exe 覆盖）
+样本/**/※*.html
